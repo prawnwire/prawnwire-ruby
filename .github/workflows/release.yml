@@ -1,0 +1,52 @@
+name: Release
+
+# Publishes to RubyGems when a v* tag is pushed, after the tests pass.
+# Uses RubyGems trusted publishing (OIDC): no API key secret. Configure a trusted publisher for this repository and
+# the workflow file release.yml on rubygems.org (gem settings).
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ['3.1', '3.2', '3.3', '3.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - run: bundle exec rake test
+      - run: bundle exec rubocop
+      - run: bundle exec rake rbs
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # rake release pushes the tag when it is missing; the tag already exists here
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ruby
+          bundler-cache: true
+      - name: Check the tag matches the gem version
+        run: |
+          version="$(ruby -r ./lib/prawnwire/version -e 'puts Prawnwire::VERSION')"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match the gem version ${version}" >&2
+            exit 1
+          fi
+      - uses: rubygems/release-gem@v1

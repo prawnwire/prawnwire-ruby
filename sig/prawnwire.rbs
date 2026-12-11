@@ -1,0 +1,178 @@
+module Prawnwire
+  VERSION: String
+  DEFAULT_BASE_URL: String
+  DEFAULT_TIMEOUT: Integer
+
+  # Passed for an argument the caller left out, where nil is itself a value to send (a contact's name).
+  UNSET: Object
+
+  # A parsed answer: snake case symbol keys, the unknown ones included. The keys of user data (metadata, custom
+  # contact fields) stay Strings.
+  type result = Hash[Symbol, untyped]
+
+  type addresses = String | Array[String]
+  type timestamp = Time | String
+  type recipient = String | { name: String?, address: String }
+  type recipients = recipient | Array[recipient]
+  type attachment = { filename: String, content: String, ?content_type: String, ?content_id: String }
+  type header = { name: String, value: String } | [String, String]
+  type rules = { ?allow: Array[String], ?block: Array[String] }
+
+  class Error < StandardError
+    attr_reader status: Integer
+    attr_reader code: Integer | String
+    attr_reader retry_after: Integer?
+
+    def initialize: (String message, status: Integer, code: Integer | String, ?retry_after: Integer?) -> void
+  end
+
+  class Client
+    attr_reader emails: Resources::Emails
+    attr_reader suppressions: Resources::Suppressions
+    attr_reader domains: Resources::Domains
+    attr_reader members: Resources::Members
+    attr_reader plans: Resources::Plans
+    attr_reader contacts: Resources::Contacts
+    attr_reader lists: Resources::Lists
+    attr_reader fields: Resources::Fields
+    attr_reader tags: Resources::Tags
+    attr_reader hooks: Resources::Hooks
+    attr_reader agent_mailboxes: Resources::AgentMailboxes
+    attr_reader agent_webhooks: Resources::AgentWebhooks
+
+    def initialize: (?api_key: String?, ?base_url: String, ?timeout: Numeric) -> void
+    def me: () -> result
+    def inspect: () -> String
+    def to_s: () -> String
+  end
+
+  module Webhooks
+    DEFAULT_TOLERANCE_SECONDS: Integer
+
+    def self.verify_signature: (payload: String, header: String, secret: String, ?tolerance_seconds: Integer, ?now: Integer?) -> bool
+  end
+
+  class DeliveryMethod
+    attr_accessor settings: Hash[Symbol, untyped]
+
+    def initialize: (?Hash[Symbol, untyped] settings) -> void
+    def deliver!: (untyped mail) -> result
+    def inspect: () -> String
+    def to_s: () -> String
+  end
+
+  class Transport
+    USER_AGENT: String
+
+    def initialize: (api_key: String, base_url: String, timeout: Numeric) -> void
+    def request: (Symbol method, String path, ?query: Hash[Symbol, untyped], ?body: untyped) -> untyped
+    def download: (String path) -> { content: String, content_type: String?, filename: String? }
+    def inspect: () -> String
+    def to_s: () -> String
+  end
+
+  module Wire
+    def self.from_wire: (untyped value) -> untyped
+    def self.snake: (String name) -> Symbol
+    def self.segment: (untyped value) -> String
+  end
+
+  module Resources
+    class Resource
+      def initialize: (Transport transport) -> void
+    end
+
+    class Domains < Resource
+      def list: () -> Array[result]
+    end
+
+    class Members < Resource
+      def list: () -> Array[result]
+    end
+
+    class Plans < Resource
+      def list: () -> result
+    end
+
+    class Lists < Resource
+      def list: () -> Array[result]
+    end
+
+    class Fields < Resource
+      def list: () -> Array[result]
+    end
+
+    class Tags < Resource
+      def list: () -> Array[result]
+    end
+
+    class Emails < Resource
+      def send: (from: String, to: addresses, ?cc: addresses?, ?bcc: addresses?, ?reply_to: addresses?, ?subject: String?, ?html: String?, ?text: String?, ?headers: (Hash[String | Symbol, String] | Array[header])?, ?tag: String?, ?metadata: Hash[String, String]?, ?attachments: Array[attachment]?, ?track_opens: bool?, ?message_stream: String?) -> result
+      def send_batch: (Array[Hash[Symbol, untyped]] messages) -> Array[result]
+      def list: (?count: Integer?, ?offset: Integer?, ?status: String?, ?recipient: String?, ?from_email: String?, ?tag: String?, ?subject: String?, ?from_date: timestamp?, ?to_date: timestamp?, ?message_stream: String?) -> result
+      def get: (String id) -> result
+    end
+
+    class Suppressions < Resource
+      def list: (?reason: String?, ?origin: String?, ?from_date: timestamp?, ?to_date: timestamp?, ?email_address: String?) -> Array[result]
+      def create: (addresses addresses) -> Array[result]
+      def delete: (addresses addresses) -> Array[result]
+    end
+
+    class Contacts < Resource
+      def upsert: (email: String, ?name: String?, ?fields: Hash[String, untyped]?, ?tags: Array[String]?, ?lists: Array[String]?, ?consent_statement: String?) -> { created: bool, contact: result }
+      def list: (?email: String?, ?limit: Integer?, ?offset: Integer?, ?status: String?, ?tag: String?) -> { contacts: Array[result], total: Integer? }
+      def recent: (event: String, ?limit: Integer?) -> Array[result]
+      def get: (String contact_id) -> result
+      def add_tag: (email: String, tag: String) -> result
+      def remove_tag: (email: String, tag: String) -> result
+    end
+
+    class Hooks < Resource
+      def create: (event: String, target_url: String) -> result
+      def delete: (String hook_id) -> nil
+    end
+
+    class AgentMailboxes < Resource
+      attr_reader messages: AgentMessages
+      attr_reader threads: AgentThreads
+
+      def create: (local_part: String, domain: String, name: String, kind: String, ?expires_in: Integer?, ?mailbox_key: { ?access: String, ?days: Integer, ?name: String }?) -> result
+      def list: (?limit: Integer?, ?cursor: String?) -> { mailboxes: Array[result], next_cursor: String? }
+      def get: (String address) -> result
+      def update: (String address, ?name: String?, ?expires_in: Integer?) -> result
+      def delete: (String address) -> result
+      def create_key: (String address, ?access: String?, ?days: Integer?, ?name: String?) -> result
+      def get_policy: (String address) -> result
+      def update_policy: (String address, ?send_daily_cap: Integer?, ?thread_reply_cap: Integer?, ?reply_to_automated: bool?, ?paused: bool?) -> result
+      def replace_rules: (String address, ?inbound: rules?, ?outbound: rules?) -> result
+      def self.path: (String address) -> String
+    end
+
+    class AgentMessages < Resource
+      FOLDERS: Array[String]
+
+      def list: (String address, ?since: timestamp?, ?to: String?, ?from: String?, ?subject: String?, ?limit: Integer?, ?cursor: String?) -> { messages: Array[result], next_cursor: String? }
+      def get: (String address, String id) -> result
+      def send: (String address, ?to: recipients?, ?cc: recipients?, ?bcc: recipients?, ?subject: String?, ?text: String?, ?html: String?, ?reply_to_message_id: String?) -> result
+      def download_attachment: (String address, String id, String attachment_id) -> { content: String, content_type: String?, filename: String? }
+      def move: (String address, String id, String folder) -> result
+      def set_labels: (String address, String id, ?add: Array[String]?, ?remove: Array[String]?) -> result
+    end
+
+    class AgentThreads < Resource
+      def list: (String address, ?limit: Integer?, ?cursor: String?) -> { threads: Array[result], next_cursor: String? }
+      def get: (String address, String thread_id) -> result
+    end
+
+    class AgentWebhooks < Resource
+      def create: (url: String, events: Array[String], ?description: String?) -> result
+      def list: () -> Array[result]
+      def get: (String id) -> result
+      def delete: (String id) -> nil
+      def deliveries: (String id, ?limit: Integer?, ?offset: Integer?) -> { deliveries: Array[result], total: Integer }
+      def test: (String id) -> result
+      def resend: (String id, String delivery_id) -> result
+    end
+  end
+end

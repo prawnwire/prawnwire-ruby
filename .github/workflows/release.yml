@@ -50,3 +50,7 @@ jobs:
             exit 1
           fi
       - uses: rubygems/release-gem@v1
+        with:
+          # The id of the RubyGems.org account prawnwire. A gem's first push through a pending trusted publisher must
+          # name the account that will own it, or RubyGems.org rejects the push.
+          owner: "258085"

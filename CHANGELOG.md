@@ -6,6 +6,19 @@ All notable changes to this gem are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+Every change is additive, except that a contact now carries `user_id`. The conformance suite is now 267 cases.
+
+### Added
+
+- Sending with templates: `emails.send_with_template` and `emails.send_batch_with_templates`.
+- `templates.list`, `create`, `get`, `edit`, `delete`, `stats` and `validate`.
+- `events`, `segments`, `forms`, `goals`, `folders`, `campaigns`, `flows`, `newsletters`, `themes`, `footers`, `components`, `assets` and
+  `sending_addresses` resources, `lists.get`, `create`, `update`, `delete` and `set_footer`, `fields.create` and `delete`,
+  `contacts.batch`, `delete`, `suppression` and `suppression_remove`, and `suppressions.settings` and `update_settings`.
+- Contacts are found by `user_id` as well as `email`; `contacts.upsert` takes `user_id`, `language` and `subscribed`.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

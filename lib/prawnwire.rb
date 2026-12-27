@@ -12,5 +12,6 @@ require_relative 'prawnwire/resources/suppressions'
 require_relative 'prawnwire/resources/contacts'
 require_relative 'prawnwire/resources/agent_mailboxes'
 require_relative 'prawnwire/resources/agent_webhooks'
+require_relative 'prawnwire/resources/newsletters'
 require_relative 'prawnwire/client'
 require_relative 'prawnwire/railtie' if defined?(Rails::Railtie)

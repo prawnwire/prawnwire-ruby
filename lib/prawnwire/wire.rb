@@ -12,7 +12,8 @@ module Prawnwire
   # Conversions between Ruby values and the API's JSON. Internal.
   module Wire
     # Response properties holding the caller's own keys: they are never renamed.
-    USER_DATA = %w[Metadata fields].freeze
+    USER_DATA = %w[Metadata fields properties TemplateModel TestRenderModel SuggestedTemplateModel blocks trigger config
+                   scope criteria rule style list_blocks all_blocks goal lanes steps lists event email].freeze
 
     UNRESERVED = /[^A-Za-z0-9\-_.~]/
 
@@ -34,6 +35,16 @@ module Prawnwire
 
     def compact(hash)
       hash.compact
+    end
+
+    # The entries the caller gave: +UNSET+ is left out, +nil+ is sent as +null+.
+    def only(entries)
+      entries.reject { |_name, value| value.equal?(UNSET) }.transform_keys(&:to_s)
+    end
+
+    # Like +only+, but +nil+ when the caller gave nothing, so no body is sent.
+    def maybe(entries)
+      only(entries).then { |body| body.empty? ? nil : body }
     end
 
     # Percent-encodes one path segment: every UTF-8 byte but A-Z a-z 0-9 - _ . ~ becomes %XX.

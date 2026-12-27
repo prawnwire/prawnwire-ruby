@@ -5,7 +5,11 @@ require 'time'
 
 # Maps the neutral names, inputs and results of the conformance suite to the Ruby SDK and back.
 module Neutral
-  RAW_KEYS = %w[metadata fields].freeze
+  RAW_KEYS = %w[metadata fields properties templateModel testRenderModel suggestedTemplateModel blocks trigger config
+                scope criteria rule style listBlocks allBlocks goal lanes steps lists event email].freeze
+  BATCH_KEYS = %w[contacts events messages].freeze
+  # An argument named like a reserved word gets a trailing underscore: +alias_+.
+  RESERVED = %w[alias class end in next self].freeze
 
   OPERATIONS = {
     'me' => ->(c, _) { c.me },
@@ -62,6 +66,35 @@ module Neutral
 
   module_function
 
+  # The call for a case. A case with +pathParams+ is one of the Templates and Newsletters operations, which share one
+  # shape (conformance README 2.1): path parameters first, then the rest as keywords, or as one array for a batch.
+  def operation(kase)
+    return OPERATIONS.fetch(kase['operation']) unless kase.key?('pathParams')
+
+    *namespaces, method = kase['operation'].split('.').map { |part| snake(part) }
+    path_keys = kase['pathParams'].map { |name| snake(name).to_sym }
+    lambda do |client, input|
+      target = namespaces.reduce(client) { |object, name| object.public_send(name) }
+      rest = input.except(*path_keys)
+      arguments = path_keys.map { |key| input[key] }
+      unless rest.size == 1 && BATCH_KEYS.include?(camel(rest.keys.first))
+        return target.public_send(method, *arguments,
+                                  **rest)
+      end
+
+      target.public_send(method, *arguments, rest.values.first)
+    end
+  end
+
+  def argument(name)
+    snake = snake(name)
+    (RESERVED.include?(snake) ? "#{snake}_" : snake).to_sym
+  end
+
+  def snake(name)
+    name.gsub(/[A-Z]/) { |letter| "_#{letter.downcase}" }
+  end
+
   # The neutral lowerCamelCase input as Ruby keyword arguments: snake case symbols, except in user data.
   def input(value, key = nil)
     case value
@@ -70,7 +103,7 @@ module Neutral
       return Time.iso8601(value['$datetime']) if value.key?('$datetime')
       return value if RAW_KEYS.include?(key) || (key == 'headers' && !value.key?('name'))
 
-      value.to_h { |name, item| [name.gsub(/[A-Z]/) { |letter| "_#{letter.downcase}" }.to_sym, input(item, name)] }
+      value.to_h { |name, item| [argument(name), input(item, name)] }
     when Array then value.map { |item| input(item, key) }
     else value
     end

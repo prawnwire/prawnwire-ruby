@@ -32,7 +32,7 @@ class ConformanceTest < Minitest::Test
 
     assert_empty failures, "#{failures.size} of #{executed} cases failed:\n#{failures.join("\n")}"
     assert_equal CASES.size, executed
-    assert_equal 168, CASES.size, 'the contract changed: update the expected number of cases'
+    assert_equal 267, CASES.size, 'the contract changed: update the expected number of cases'
   end
 
   def test_every_webhook_vector_runs_and_passes
@@ -89,7 +89,7 @@ class ConformanceTest < Minitest::Test
     client = build_client(kase['client'] || {})
     return { value: nil } if kase['operation'] == 'client.construct'
 
-    operation = Neutral::OPERATIONS.fetch(kase['operation'])
+    operation = Neutral.operation(kase)
     value = Timeout.timeout(CALL_LIMIT_SECONDS) { operation.call(client, Neutral.input(kase['input'])) }
     value = kase['operation'].end_with?('downloadAttachment') ? Neutral.download(value) : Neutral.result(value)
     { value: value }

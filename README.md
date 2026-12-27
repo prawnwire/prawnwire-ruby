@@ -96,6 +96,31 @@ require 'prawnwire/delivery_method'
 ActionMailer::Base.add_delivery_method :prawnwire, Prawnwire::DeliveryMethod
 ```
 
+## Send with a template
+
+Write a template once, then send it with the values for each message.
+
+```ruby
+client.templates.create(name: 'Receipt', alias_: 'receipt', subject: 'Receipt {{receipt_id}}',
+                        html_body: '<p>Hi {{name}}, thanks for your order.</p>')
+
+result = client.emails.send_with_template(
+  from: 'Northwind <billing@example.com>',
+  to: 'ada@example.com',
+  template_alias: 'receipt', # or template_id: 7
+  template_model: { name: 'Ada', receipt_id: 'R-7' }
+)
+result[:message_id]
+```
+
+`send_with_template` takes the keywords of `send` except `subject`, `html` and `text`, plus `template_id` or `template_alias` and
+`template_model`. The keys of `template_model` are yours and are never renamed. A value the template writes outside any section is
+required: leave it out and the call raises `Prawnwire::Error` with code `1120`. `send_batch_with_templates(messages)` sends up to 500
+and returns one result per message, like `send_batch`.
+
+`templates.list`, `get`, `edit`, `delete`, `stats` and `validate` manage templates and need the `templates` scope. An argument named like a
+Ruby reserved word has a trailing underscore: `alias_:`.
+
 ## Other methods
 
 | Call | Does | Key scope |
@@ -119,6 +144,31 @@ ActionMailer::Base.add_delivery_method :prawnwire, Prawnwire::DeliveryMethod
 
 The contact, list, field, tag and hook calls need the organization to have Newsletters turned on (otherwise the API answers code `1235`). `contacts.upsert` needs a `consent_statement` for a new contact. Pass `name: nil` to clear a name, and leave `name`
 out to keep it.
+
+## Events, audiences and campaigns
+
+The rest of the Newsletters API has one resource each. Arguments are keywords and results are Hashes with snake case symbol keys; documents
+you write (`blocks`, `steps`, `criteria`, `fields`, `properties`) keep their own names. A call returns the object the API sent, without its
+`data` wrapper. Leave out a keyword to keep the value; pass `nil` to clear it.
+
+| Resource | Methods |
+|---|---|
+| `events` | `send`, `batch`, `names`, `declare` |
+| `contacts` | `batch`, `delete`, `suppression`, `suppression_remove`, plus the methods above; a contact is also found by `user_id` |
+| `lists`, `fields` | `get`, `create`, `update`, `delete`, `set_footer`; `fields.create`, `fields.delete` |
+| `segments`, `forms`, `goals` | `list`, `create`, `update`, `delete`; `segments.count` |
+| `folders` | `list`, `create`, `rename`, `delete`, `move` |
+| `campaigns` | `list`, `create`, `get`, `update`, `duplicate`, `submit`, `schedule`, `pause`, `resume`, `cancel`, `report`, `attach_goal` |
+| `flows` | `list`, `create`, `get`, `update`, `duplicate`, `turn_on`, `turn_off`, `pause`, `resume`, `stop`, `backfill`, `report` |
+| `newsletters` | `render`, `check`, `test` |
+| `themes`, `footers`, `components`, `assets` | `list`, `create`, `update`, `delete`, plus `set_default`, `get` and `upload` where they apply |
+| `sending_addresses` | `list` |
+| `suppressions` | `settings`, `update_settings` |
+
+```ruby
+client.events.send(name: 'plan_upgraded', user_id: 'usr_42', properties: { plan: 'pro' }, idempotency_key: 'evt-1')
+campaign = client.campaigns.get(campaign_id)
+```
 
 ## Agent mailboxes
 

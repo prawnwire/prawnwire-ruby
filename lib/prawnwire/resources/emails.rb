@@ -24,15 +24,27 @@ module Prawnwire
       # message, in order: +{ ok: true, to:, submitted_at:, message_id:, error_code: 0, message: }+ or, for a message
       # the API refused, +{ ok: false, error_code:, message: }+. Raises only when the whole request fails.
       def send_batch(messages)
-        answers = @transport.request(:post, '/email/batch', body: messages.map { |message| message_body(**message) })
-        answers.map do |answer|
-          result = Wire.from_wire(answer)
-          if result[:error_code].zero?
-            { ok: true, **result }
-          else
-            { ok: false, error_code: result[:error_code], message: result[:message] }
-          end
-        end
+        batch_results(@transport.request(:post, '/email/batch', body: messages.map do |message|
+          message_body(**message)
+        end))
+      end
+
+      # Send one message with a template. Give +template_id+ or +template_alias+, and the values the template writes in
+      # +template_model+ (its keys are yours and are never renamed). Takes the keywords of #send except +subject+,
+      # +html+ and +text+. A value the template writes outside any section is required: a model without it is refused
+      # with code 1120. Needs +email:send+.
+      #
+      #   client.emails.send_with_template(from: 'Northwind <billing@example.com>', to: 'ada@example.com',
+      #                                    template_alias: 'receipt', template_model: { name: 'Ada' })
+      def send_with_template(**message)
+        Wire.from_wire(@transport.request(:post, '/email/withTemplate', body: template_body(**message)))
+      end
+
+      # Send up to 500 template messages (Hashes with the keywords of #send_with_template) in one request. One result
+      # per message, in order, like #send_batch.
+      def send_batch_with_templates(messages)
+        body = { 'Messages' => messages.map { |message| template_body(**message) } }
+        batch_results(@transport.request(:post, '/email/batchWithTemplates', body: body))
       end
 
       # A page of sent and queued messages, newest first: +{ total_count:, messages: [...] }+. Needs +email:read+.
@@ -55,6 +67,29 @@ module Prawnwire
       end
 
       private
+
+      def batch_results(answers)
+        answers.map do |answer|
+          result = Wire.from_wire(answer)
+          if result[:error_code].zero?
+            { ok: true, **result }
+          else
+            { ok: false, error_code: result[:error_code], message: result[:message] }
+          end
+        end
+      end
+
+      def template_body(from:, to:, template_model:, template_id: nil, template_alias: nil, cc: nil, bcc: nil,
+                        reply_to: nil, headers: nil, tag: nil, metadata: nil, attachments: nil, message_stream: nil,
+                        inline_css: nil, add_to_contacts: nil)
+        Wire.compact(
+          'From' => from, 'To' => Wire.addresses(to), 'Cc' => Wire.addresses(cc), 'Bcc' => Wire.addresses(bcc),
+          'ReplyTo' => Wire.addresses(reply_to), 'TemplateId' => template_id, 'TemplateAlias' => template_alias,
+          'TemplateModel' => template_model, 'Headers' => headers&.map { |header| header_body(header) }, 'Tag' => tag,
+          'Metadata' => metadata, 'Attachments' => attachments&.map { |attachment| attachment_body(attachment) },
+          'MessageStream' => message_stream, 'InlineCss' => inline_css, 'AddToContacts' => add_to_contacts
+        )
+      end
 
       def message_body(from:, to:, cc: nil, bcc: nil, reply_to: nil, subject: nil, html: nil, text: nil, headers: nil,
                        tag: nil, metadata: nil, attachments: nil, track_opens: nil, message_stream: nil)

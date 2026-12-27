@@ -41,8 +41,8 @@ module Prawnwire
     end
 
     # The parsed JSON of a 2xx answer. +body+ is sent as JSON when it is not +nil+.
-    def request(method, path, query: {}, body: nil)
-      response = exchange(method, path, query, body, 'application/json')
+    def request(method, path, query: {}, body: nil, headers: {})
+      response = exchange(method, path, query, body, { 'Accept' => 'application/json' }.merge(headers))
       status = response.code.to_i
       text = utf8(response.body)
       raise error_for(status, text, response['retry-after']) unless (200..299).cover?(status)
@@ -57,7 +57,7 @@ module Prawnwire
 
     # The raw bytes of a 2xx answer with its Content-Type and the file name of its Content-Disposition.
     def download(path)
-      response = exchange(:get, path, {}, nil, '*/*')
+      response = exchange(:get, path, {}, nil, { 'Accept' => '*/*' })
       status = response.code.to_i
       raise error_for(status, utf8(response.body), response['retry-after']) unless (200..299).cover?(status)
 
@@ -72,9 +72,9 @@ module Prawnwire
 
     private
 
-    def exchange(method, path, query, body, accept)
+    def exchange(method, path, query, body, headers)
       uri = URI.parse("#{@base_url}#{path}#{Wire.query_string(query)}")
-      http_request = build_request(method, uri, body, accept)
+      http_request = build_request(method, uri, body, headers)
       Timeout.timeout(@timeout, Deadline) { perform(uri, http_request) }
     rescue Deadline => e
       message = "The request timed out after #{(@timeout * 1000).round} ms."
@@ -83,12 +83,12 @@ module Prawnwire
       raise Error.new("Could not reach the Prawnwire API: #{e.message}", status: 0, code: 'network_error'), cause: e
     end
 
-    def build_request(method, uri, body, accept)
+    def build_request(method, uri, body, headers)
       request = (body.nil? && method == :post ? BodylessPost : REQUEST_CLASSES.fetch(method)).new(uri)
       request['Content-Length'] = '0' if body.nil? && method == :post
       request['Authorization'] = "Bearer #{@api_key}"
-      request['Accept'] = accept
       request['User-Agent'] = USER_AGENT
+      headers.each { |name, value| request[name] = value }
       unless body.nil?
         request['Content-Type'] = 'application/json'
         request.body = JSON.generate(body)

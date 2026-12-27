@@ -4,20 +4,24 @@ module Prawnwire
   module Resources
     # Newsletter contacts.
     class Contacts < Resource
-      # Add a contact or update the one with this +email+: +{ created:, contact: }+. A new contact needs a
-      # +consent_statement+. Pass +name: nil+ to clear the name; leave +name+ out to keep it. The keys of +fields+
-      # are yours and are sent as they are.
-      def upsert(email:, name: UNSET, fields: nil, tags: nil, lists: nil, consent_statement: nil)
-        body = Wire.compact('email' => email, 'fields' => fields, 'tags' => tags, 'lists' => lists,
-                            'consent_statement' => consent_statement)
+      # Add a contact or update the one with this +email+ or +user_id+: +{ created:, contact: }+. A new contact needs
+      # an +email+ and a +consent_statement+. Pass +name: nil+ (or +language: nil+) to clear it; leave it out to keep
+      # it. +subscribed: false+ keeps a new contact out of the audience, or unsubscribes an existing one. The keys of
+      # +fields+ are yours and are sent as they are.
+      def upsert(email: nil, user_id: nil, name: UNSET, language: UNSET, subscribed: nil, fields: nil, tags: nil,
+                 lists: nil, consent_statement: nil)
+        body = Wire.compact('email' => email, 'user_id' => user_id, 'subscribed' => subscribed, 'fields' => fields,
+                            'tags' => tags, 'lists' => lists, 'consent_statement' => consent_statement)
         body['name'] = name unless name.equal?(UNSET)
+        body['language'] = language unless language.equal?(UNSET)
         answer = submit(:post, '/contacts', body)
         { created: answer.fetch(:created), contact: answer.fetch(:data) }
       end
 
-      # A page of contacts: +{ contacts:, total: }+. A lookup by +email+ has a +total+ of +nil+.
-      def list(email: nil, limit: nil, offset: nil, status: nil, tag: nil)
-        answer = fetch('/contacts', email: email, limit: limit, offset: offset, status: status, tag: tag)
+      # A page of contacts: +{ contacts:, total: }+. A lookup by +email+ or +user_id+ has a +total+ of +nil+.
+      def list(email: nil, user_id: nil, limit: nil, offset: nil, status: nil, tag: nil)
+        answer = fetch('/contacts', email: email, user_id: user_id, limit: limit, offset: offset, status: status,
+                                    tag: tag)
         { contacts: answer.fetch(:data), total: answer[:total] }
       end
 
@@ -30,14 +34,15 @@ module Prawnwire
         data("/contacts/#{Wire.segment(contact_id)}")
       end
 
-      # Add a tag to the contact with this email. Returns the contact.
-      def add_tag(email:, tag:)
-        submit(:post, '/contacts/tags', { 'email' => email, 'tag' => tag }).fetch(:data)
+      # Add a tag to the contact with this +email+ or +user_id+. Returns the contact.
+      def add_tag(tag:, email: nil, user_id: nil)
+        submit(:post, '/contacts/tags', Wire.compact('email' => email, 'user_id' => user_id, 'tag' => tag)).fetch(:data)
       end
 
-      # Remove a tag from the contact with this email. Returns the contact.
-      def remove_tag(email:, tag:)
-        submit(:post, '/contacts/tags/remove', { 'email' => email, 'tag' => tag }).fetch(:data)
+      # Remove a tag from the contact with this +email+ or +user_id+. Returns the contact.
+      def remove_tag(tag:, email: nil, user_id: nil)
+        body = Wire.compact('email' => email, 'user_id' => user_id, 'tag' => tag)
+        submit(:post, '/contacts/tags/remove', body).fetch(:data)
       end
     end
 

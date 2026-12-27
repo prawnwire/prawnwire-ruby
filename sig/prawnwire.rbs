@@ -39,6 +39,20 @@ module Prawnwire
     attr_reader hooks: Resources::Hooks
     attr_reader agent_mailboxes: Resources::AgentMailboxes
     attr_reader agent_webhooks: Resources::AgentWebhooks
+    attr_reader templates: Resources::Templates
+    attr_reader events: Resources::Events
+    attr_reader segments: Resources::Segments
+    attr_reader forms: Resources::Forms
+    attr_reader goals: Resources::Goals
+    attr_reader folders: Resources::Folders
+    attr_reader campaigns: Resources::Campaigns
+    attr_reader flows: Resources::Flows
+    attr_reader newsletters: Resources::Newsletters
+    attr_reader themes: Resources::Themes
+    attr_reader components: Resources::Components
+    attr_reader footers: Resources::Footers
+    attr_reader assets: Resources::Assets
+    attr_reader sending_addresses: Resources::SendingAddresses
 
     def initialize: (?api_key: String?, ?base_url: String, ?timeout: Numeric) -> void
     def me: () -> result
@@ -65,7 +79,7 @@ module Prawnwire
     USER_AGENT: String
 
     def initialize: (api_key: String, base_url: String, timeout: Numeric) -> void
-    def request: (Symbol method, String path, ?query: Hash[Symbol, untyped], ?body: untyped) -> untyped
+    def request: (Symbol method, String path, ?query: Hash[Symbol, untyped], ?body: untyped, ?headers: Hash[String, String]) -> untyped
     def download: (String path) -> { content: String, content_type: String?, filename: String? }
     def inspect: () -> String
     def to_s: () -> String
@@ -96,19 +110,146 @@ module Prawnwire
 
     class Lists < Resource
       def list: () -> Array[result]
+      def create: (name: String, ?double_opt_in: bool, ?newsletter_domain_id: String, ?from_label: String, ?from_name: String, ?reply_to: String, ?auto_bcc: String) -> untyped
+      def get: (String list_id) -> untyped
+      def update: (String list_id, ?name: String, ?double_opt_in: bool, ?newsletter_domain_id: String, ?from_label: String, ?from_name: String, ?reply_to: String, ?auto_bcc: String) -> untyped
+      def delete: (String list_id) -> untyped
+      def set_footer: (String list_id, footer_id: String) -> untyped
     end
 
     class Fields < Resource
       def list: () -> Array[result]
+      def create: (key: String, label: String, type: String) -> untyped
+      def delete: (String key) -> untyped
     end
 
     class Tags < Resource
       def list: () -> Array[result]
     end
 
+    class Templates < Resource
+      def list: (?count: Integer, ?offset: Integer, ?template_type: String) -> untyped
+      def create: (?name: String, ?alias_: String?, ?subject: String, ?html_body: String, ?text_body: String) -> untyped
+      def validate: (?subject: String, ?html_body: String, ?text_body: String, ?test_render_model: Hash[untyped, untyped]) -> untyped
+      def stats: (String template_id_or_alias) -> untyped
+      def get: (String template_id_or_alias) -> untyped
+      def edit: (String template_id_or_alias, ?name: String, ?alias_: String?, ?subject: String, ?html_body: String, ?text_body: String) -> untyped
+      def delete: (String template_id_or_alias) -> untyped
+    end
+
+    class Events < Resource
+      def send: (name: String, ?idempotency_key: String, ?email: String, ?user_id: String, ?properties: Hash[untyped, untyped], ?fields: Hash[untyped, untyped], ?lists: Hash[untyped, untyped], ?consent_statement: String, ?occurred_at: String) -> untyped
+      def batch: (Array[Hash[untyped, untyped]] events) -> untyped
+      def names: () -> untyped
+      def declare: (name: String, ?properties: Hash[untyped, untyped]) -> untyped
+    end
+
+    class Segments < Resource
+      def list: (?list_id: String) -> untyped
+      def create: (list_id: String, name: String, criteria: Hash[untyped, untyped]) -> untyped
+      def count: (list_id: String, criteria: Hash[untyped, untyped]) -> untyped
+      def update: (String segment_id, ?name: String, ?criteria: Hash[untyped, untyped]) -> untyped
+      def delete: (String segment_id) -> untyped
+    end
+
+    class Forms < Resource
+      def list: () -> untyped
+      def create: (list_id: String, form_slug: String, confirmation_subject: String, ?fields: Array[untyped], ?allowed_origins: Array[untyped], ?title: String, ?extra_list_ids: Array[untyped]) -> untyped
+      def update: (String form_id, ?fields: Array[untyped], ?allowed_origins: Array[untyped], ?confirmation_subject: String, ?title: String, ?extra_list_ids: Array[untyped]) -> untyped
+      def delete: (String form_id) -> untyped
+    end
+
+    class Goals < Resource
+      def list: () -> untyped
+      def create: (name: String, rule: Hash[untyped, untyped], window_days: Integer, ?segment_id: String) -> untyped
+      def update: (String goal_id, ?name: String, ?segment_id: String, ?rule: Hash[untyped, untyped], ?window_days: Integer) -> untyped
+      def delete: (String goal_id) -> untyped
+    end
+
+    class Folders < Resource
+      def list: (?kind: String) -> untyped
+      def create: (kind: String, name: String) -> untyped
+      def rename: (String folder_id, name: String) -> untyped
+      def delete: (String folder_id) -> untyped
+      def move: (kind: String, item_id: String, folder_id: String) -> untyped
+    end
+
+    class Campaigns < Resource
+      def list: (?limit: Integer, ?offset: Integer) -> untyped
+      def create: (list_id: String, subject: String, from_label: String, from_name: String, ?segment_id: String, ?template_id: String, ?reply_to: String, ?link_tracking: bool, ?open_tracking: bool, ?send_timing: String, ?send_local_minute: Integer, ?blocks: Hash[untyped, untyped], ?markup: String, ?html: String, ?text: String) -> untyped
+      def get: (String campaign_id) -> untyped
+      def update: (String campaign_id, revision: Integer, ?list_id: String, ?segment_id: String, ?template_id: String, ?subject: String, ?from_label: String, ?from_name: String, ?reply_to: String, ?link_tracking: bool, ?open_tracking: bool, ?send_timing: String, ?send_local_minute: Integer, ?blocks: Hash[untyped, untyped], ?markup: String, ?html: String, ?text: String) -> untyped
+      def duplicate: (String campaign_id) -> untyped
+      def submit: (String campaign_id, ?send_at: String) -> untyped
+      def schedule: (String campaign_id, send_at: String) -> untyped
+      def pause: (String campaign_id) -> untyped
+      def resume: (String campaign_id) -> untyped
+      def cancel: (String campaign_id) -> untyped
+      def report: (String campaign_id) -> untyped
+      def attach_goal: (String campaign_id, goal_id: String) -> untyped
+    end
+
+    class Flows < Resource
+      def list: (?list_id: String) -> untyped
+      def create: (list_id: String, name: String, trigger: Hash[untyped, untyped], steps: Array[untyped], ?reentry: bool, ?reentry_days: Integer, ?segment_id: String, ?audience: String) -> untyped
+      def get: (String flow_id) -> untyped
+      def update: (String flow_id, revision: Integer, ?name: String, ?trigger: Hash[untyped, untyped], ?reentry: bool, ?reentry_days: Integer, ?segment_id: String, ?audience: String, ?steps: Array[untyped]) -> untyped
+      def duplicate: (String flow_id) -> untyped
+      def turn_on: (String flow_id) -> untyped
+      def turn_off: (String flow_id) -> untyped
+      def pause: (String flow_id) -> untyped
+      def resume: (String flow_id) -> untyped
+      def stop: (String flow_id) -> untyped
+      def backfill: (String flow_id, scope: Hash[untyped, untyped], ?dry_run: bool) -> untyped
+      def report: (String flow_id) -> untyped
+    end
+
+    class Newsletters < Resource
+      def render: (?campaign_id: String, ?template_id: String, ?blocks: Hash[untyped, untyped], ?markup: String, ?html: String, ?subject: String, ?list_id: String, ?contact: Hash[untyped, untyped], ?sample: Hash[untyped, untyped]) -> untyped
+      def check: (?campaign_id: String, ?template_id: String, ?blocks: Hash[untyped, untyped], ?markup: String, ?html: String, ?subject: String, ?list_id: String, ?kind: String) -> untyped
+      def test: (campaign_id: String, recipients: Array[untyped]) -> untyped
+    end
+
+    class Themes < Resource
+      def list: () -> untyped
+      def create: (name: String, style: Hash[untyped, untyped]) -> untyped
+      def update: (String theme_id, ?name: String, ?style: Hash[untyped, untyped]) -> untyped
+      def delete: (String theme_id) -> untyped
+      def set_default: (String theme_id) -> untyped
+    end
+
+    class Components < Resource
+      def list: (?folder_id: String) -> untyped
+      def create: (name: String, blocks: Array[untyped]) -> untyped
+      def get: (String component_id) -> untyped
+      def update: (String component_id, revision: Integer, ?name: String, ?blocks: Array[untyped], ?confirm: bool) -> untyped
+      def delete: (String component_id) -> untyped
+    end
+
+    class Footers < Resource
+      def list: () -> untyped
+      def create: (name: String, list_blocks: Array[untyped], all_blocks: Array[untyped], ?placement: String) -> untyped
+      def update: (String footer_id, revision: Integer, ?name: String, ?placement: String, ?list_blocks: Array[untyped], ?all_blocks: Array[untyped]) -> untyped
+      def delete: (String footer_id) -> untyped
+      def set_default: (String footer_id) -> untyped
+    end
+
+    class Assets < Resource
+      def list: (?limit: Integer, ?offset: Integer) -> untyped
+      def upload: (name: String, alt: String, data: String) -> untyped
+      def update: (String asset_id, ?name: String, ?alt: String) -> untyped
+      def delete: (String asset_id) -> untyped
+    end
+
+    class SendingAddresses < Resource
+      def list: () -> untyped
+    end
+
     class Emails < Resource
       def send: (from: String, to: addresses, ?cc: addresses?, ?bcc: addresses?, ?reply_to: addresses?, ?subject: String?, ?html: String?, ?text: String?, ?headers: (Hash[String | Symbol, String] | Array[header])?, ?tag: String?, ?metadata: Hash[String, String]?, ?attachments: Array[attachment]?, ?track_opens: bool?, ?message_stream: String?) -> result
       def send_batch: (Array[Hash[Symbol, untyped]] messages) -> Array[result]
+      def send_with_template: (from: String, to: addresses, template_model: Hash[untyped, untyped], ?template_id: Integer?, ?template_alias: String?, ?cc: addresses?, ?bcc: addresses?, ?reply_to: addresses?, ?headers: (Hash[String | Symbol, String] | Array[header])?, ?tag: String?, ?metadata: Hash[String, String]?, ?attachments: Array[attachment]?, ?message_stream: String?, ?inline_css: bool?, ?add_to_contacts: bool?) -> result
+      def send_batch_with_templates: (Array[Hash[Symbol, untyped]] messages) -> Array[result]
       def list: (?count: Integer?, ?offset: Integer?, ?status: String?, ?recipient: String?, ?from_email: String?, ?tag: String?, ?subject: String?, ?from_date: timestamp?, ?to_date: timestamp?, ?message_stream: String?) -> result
       def get: (String id) -> result
     end
@@ -117,15 +258,21 @@ module Prawnwire
       def list: (?reason: String?, ?origin: String?, ?from_date: timestamp?, ?to_date: timestamp?, ?email_address: String?) -> Array[result]
       def create: (addresses addresses) -> Array[result]
       def delete: (addresses addresses) -> Array[result]
+      def settings: (String stream) -> untyped
+      def update_settings: (String stream, hard_bounce_expiry_days: Integer) -> untyped
     end
 
     class Contacts < Resource
-      def upsert: (email: String, ?name: String?, ?fields: Hash[String, untyped]?, ?tags: Array[String]?, ?lists: Array[String]?, ?consent_statement: String?) -> { created: bool, contact: result }
-      def list: (?email: String?, ?limit: Integer?, ?offset: Integer?, ?status: String?, ?tag: String?) -> { contacts: Array[result], total: Integer? }
+      def upsert: (?email: String?, ?user_id: String?, ?name: String?, ?language: String?, ?subscribed: bool?, ?fields: Hash[String, untyped]?, ?tags: Array[String]?, ?lists: Array[String]?, ?consent_statement: String?) -> { created: bool, contact: result }
+      def list: (?email: String?, ?user_id: String?, ?limit: Integer?, ?offset: Integer?, ?status: String?, ?tag: String?) -> { contacts: Array[result], total: Integer? }
       def recent: (event: String, ?limit: Integer?) -> Array[result]
       def get: (String contact_id) -> result
-      def add_tag: (email: String, tag: String) -> result
-      def remove_tag: (email: String, tag: String) -> result
+      def add_tag: (tag: String, ?email: String?, ?user_id: String?) -> result
+      def remove_tag: (tag: String, ?email: String?, ?user_id: String?) -> result
+      def batch: (Array[Hash[untyped, untyped]] contacts) -> untyped
+      def delete: (?email: String, ?user_id: String) -> untyped
+      def suppression: (?email: String, ?user_id: String) -> untyped
+      def suppression_remove: (?email: String, ?user_id: String) -> untyped
     end
 
     class Hooks < Resource
